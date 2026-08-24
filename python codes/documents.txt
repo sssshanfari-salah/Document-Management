@@ -1,0 +1,3 @@
+Khalid: document_type=ID, issue_date=n/a, expiry_date=2028-01-15, criticality=High
+Said: document_type=ID, issue_date=n/a, expiry_date=2027-09-01, criticality=High
+Salah: document_type=ID, issue_date=n/a, expiry_date=2036-01-02, criticality=High

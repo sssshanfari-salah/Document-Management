@@ -1,0 +1,24 @@
+Managing certification updates:
+Objective:
+	Advance alert on close expiration date of documents and set a plan to renew. 
+Applicable to documents:
+Personal:
+•	Id 
+•	Passport 
+•	Car registration
+•	Servants visa renewal.
+Business:\
+•	Civil defense fire and safety certificate
+•	Commercial registration
+•	Champer of commerce certificate
+Process:
+1)	Registration of all documents as per category (Personal, Business) this includes filling in the following information:
+a.	Document name
+b.	Name of personnel involved
+c.	Criticality
+d.	Date of issue
+e.	Date of expiry
+f.	Consequences if any
+2)	Set alert of expiry date and where to display it.
+3)	Detect the validity of each document’s expiry date and show remaining months and days until due date.
+4)	Make a list of all documents listed by close expiry date  as close expiry date document listed at the top followed by next close expiry date.

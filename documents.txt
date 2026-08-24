@@ -1,0 +1,2 @@
+TestDoc: document_type=Passport, issue_date=2024-01-01, expiry_date=2030-12-31, criticality=High
+salah: document_type=Passport, issue_date=n/a, expiry_date=2026-08-01, criticality=High

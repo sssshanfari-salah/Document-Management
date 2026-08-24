@@ -1,0 +1,2 @@
+cd /d "C:\Users\ssssh\OneDrive\Documents\documentatin management\python codes"
+pyinstaller --noconfirm main.spec
