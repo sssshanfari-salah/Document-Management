@@ -1,7 +1,7 @@
 import os
 import sys
 import tkinter as tk
-from tkinter import ttk
+from tkinter import messagebox, ttk
 
 from registeration import DEFAULT_DATA_FILE, documents
 
@@ -74,6 +74,191 @@ class DocumentManagementApp:
         scrollbar.grid(row=1, column=1, sticky="ns")
         return scrollbar
 
+    @staticmethod
+    def get_active_document_rows():
+        rows = []
+        for name, doc in documents.document_list.items():
+            if doc.is_expired():
+                continue
+            rows.append(
+                {
+                    "name": name,
+                    "document_type": doc.document_type,
+                    "issue_date": doc.issue_date,
+                    "expiry_date": doc.expiry_date,
+                }
+            )
+
+        def sort_key(row):
+            expiry_date = row["expiry_date"]
+            if expiry_date == "n/a":
+                return (1, 0)
+            if hasattr(expiry_date, "toordinal"):
+                return (0, expiry_date.toordinal())
+            return (0, 0)
+
+        rows.sort(key=sort_key)
+        return rows
+
+    def build_active_document_print_content(self):
+        rows = self.get_active_document_rows()
+        if not rows:
+            return "No active documents found."
+
+        lines = [
+            "Active Documents Report",
+            "=======================",
+            "",
+            "Name | Type | Issue Date | Expiry Date",
+            "-------------------------------------",
+        ]
+        for row in rows:
+            lines.append(
+                f"{row['name']} | {row['document_type']} | {row['issue_date']} | {row['expiry_date']}"
+            )
+        return "\n".join(lines)
+
+    def print_active_documents(self):
+        rows = self.get_active_document_rows()
+        if not rows:
+            messagebox.showinfo("Print", "There are no active documents to print.")
+            return
+
+        try:
+            import win32api  # noqa: F401
+            import win32print
+        except ImportError:
+            messagebox.showerror(
+                "Printer unavailable",
+                "The Windows printer library is not installed. Please run: pip install pywin32",
+            )
+            return
+
+        try:
+            printer_name = win32print.GetDefaultPrinter()
+            if not printer_name:
+                raise RuntimeError("No default printer is configured on this computer.")
+
+            hprinter = win32print.OpenPrinter(printer_name)
+            try:
+                doc_name = "Active Documents Report"
+                print_data = self.build_active_document_print_content().encode("utf-8", errors="replace")
+                job = win32print.StartDocPrinter(hprinter, 1, (doc_name, None, "RAW"))
+                try:
+                    win32print.StartPagePrinter(job)
+                    win32print.WritePrinter(job, print_data)
+                    win32print.EndPagePrinter(job)
+                finally:
+                    win32print.EndDocPrinter(job)
+            finally:
+                win32print.ClosePrinter(hprinter)
+        except Exception as exc:
+            messagebox.showerror("Print failed", f"Unable to print to the default printer: {exc}")
+            return
+
+        messagebox.showinfo("Print", f"Active documents were sent to the default printer: {printer_name}")
+
+    def open_active_documents_window(self):
+        window = tk.Toplevel(self.root)
+        window.title("Active Documents")
+        window.geometry("720x420")
+        window.minsize(560, 280)
+
+        main = ttk.Frame(window, padding=18)
+        main.pack(fill="both", expand=True)
+        main.columnconfigure(0, weight=1)
+        main.rowconfigure(1, weight=1)
+
+        header = ttk.Label(main, text="All Active Documents", style="Title.TLabel")
+        header.grid(row=0, column=0, sticky="w", pady=(0, 12))
+
+        columns = ("Name", "Document Type", "Issue Date", "Expiry Date")
+        table = ttk.Treeview(main, columns=columns, show="headings", height=16)
+
+        def render_rows(current_rows):
+            table.delete(*table.get_children())
+            for row in current_rows:
+                table.insert(
+                    "",
+                    tk.END,
+                    values=(
+                        row["name"],
+                        row["document_type"],
+                        str(row["issue_date"]),
+                        str(row["expiry_date"]),
+                    ),
+                )
+
+        def sort_by_column(column_name):
+            nonlocal rows
+            reverse = False
+            if getattr(table, "_sort_column", None) == column_name:
+                reverse = not getattr(table, "_sort_reverse", False)
+
+            if column_name == "Expiry Date":
+                rows = sorted(
+                    rows,
+                    key=lambda row: (
+                        row["expiry_date"] == "n/a",
+                        row["expiry_date"].toordinal() if hasattr(row["expiry_date"], "toordinal") else 0,
+                    ),
+                    reverse=reverse,
+                )
+            elif column_name == "Issue Date":
+                rows = sorted(
+                    rows,
+                    key=lambda row: (
+                        row["issue_date"] == "n/a",
+                        row["issue_date"].toordinal() if hasattr(row["issue_date"], "toordinal") else 0,
+                    ),
+                    reverse=reverse,
+                )
+            elif column_name == "Name":
+                rows = sorted(rows, key=lambda row: row["name"].lower(), reverse=reverse)
+            else:
+                rows = sorted(rows, key=lambda row: row["document_type"].lower(), reverse=reverse)
+
+            table._sort_column = column_name
+            table._sort_reverse = reverse
+            render_rows(rows)
+
+        rows = self.get_active_document_rows()
+        if not rows:
+            no_data_label = ttk.Label(main, text="No active documents found.")
+            no_data_label.grid(row=1, column=0, sticky="w")
+            close_btn = ttk.Button(main, text="Close", command=window.destroy)
+            close_btn.grid(row=2, column=0, sticky="e", pady=(12, 0))
+            return
+
+        for column in columns:
+            table.heading(column, text=column, command=lambda col=column: sort_by_column(col))
+            table.column(column, anchor="center", width=160, stretch=True)
+
+        rows = sorted(
+            rows,
+            key=lambda row: (
+                row["expiry_date"] == "n/a",
+                row["expiry_date"].toordinal() if hasattr(row["expiry_date"], "toordinal") else 0,
+            ),
+        )
+        table._sort_column = "Expiry Date"
+        table._sort_reverse = False
+        render_rows(rows)
+
+        table.grid(row=1, column=0, sticky="nsew")
+
+        scroll_y = ttk.Scrollbar(main, orient="vertical", command=table.yview)
+        scroll_y.grid(row=1, column=1, sticky="ns")
+        table.configure(yscrollcommand=scroll_y.set)
+
+        button_row = ttk.Frame(main)
+        button_row.grid(row=2, column=0, sticky="e", pady=(12, 0))
+        print_btn = ttk.Button(button_row, text="Print", command=self.print_active_documents)
+        print_btn.pack(side="left", padx=(0, 8))
+
+        close_btn = ttk.Button(button_row, text="Close", command=window.destroy)
+        close_btn.pack(side="left")
+
     def build_ui(self):
         self.main_frame = ttk.Frame(self.root, padding=18, style="Visible.TFrame")
         self.main_frame.pack(fill="both", expand=True)
@@ -145,8 +330,11 @@ class DocumentManagementApp:
         self.update_btn = ttk.Button(self.button_frame, text="Update Expiry", command=self.update_selected_document_expiry)
         self.update_btn.grid(row=0, column=3, sticky="ew", padx=4)
 
+        self.active_docs_btn = ttk.Button(self.button_frame, text="Active Docs", command=self.open_active_documents_window)
+        self.active_docs_btn.grid(row=0, column=4, sticky="ew", padx=4)
+
         self.exit_btn = ttk.Button(self.button_frame, text="Exit", command=self.root.destroy)
-        self.exit_btn.grid(row=0, column=4, sticky="ew", padx=4)
+        self.exit_btn.grid(row=0, column=5, sticky="ew", padx=4)
 
         self.status_label = ttk.Label(self.left_panel, text="", style="Status.TLabel")
         self.status_label.grid(row=3, column=0, sticky="w", pady=(0, 6))
